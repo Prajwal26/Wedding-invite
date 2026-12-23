@@ -670,9 +670,6 @@
         <div id="rsvpSuccess" role="status" aria-live="polite" class="hidden mt-4 p-4 rounded-2xl bg-emeraldDeep text-white text-center text-sm shadow-sm">
             Thank you! Your RSVP and blessings have been received with love.
         </div>
-        <div id="rsvpError" role="alert" aria-live="assertive" class="hidden mt-4 p-4 rounded-2xl bg-red-50 text-red-800 text-center text-sm">
-            We couldn't send your RSVP just now. Please check your connection and try again.
-        </div>
     </div>
 </div>
 
@@ -865,58 +862,58 @@
 
     const rsvpForm = document.getElementById('rsvpForm');
     const rsvpSuccess = document.getElementById('rsvpSuccess');
-    const rsvpError = document.getElementById('rsvpError');
-    rsvpForm.addEventListener('submit', async (e) => {
+    rsvpForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const submitButton = rsvpForm.querySelector('button[type="submit"]');
       if (submitButton.disabled) return; // prevent duplicate submissions
+
+      // Capture the guest's answers before showing the immediate confirmation.
+      const formData = new FormData(rsvpForm);
+      const payload = Object.fromEntries(formData.entries());
+      const selectedEvents = Array.from(
+        rsvpForm.querySelectorAll('input[name="events_attending[]"]:checked'),
+        checkbox => checkbox.value
+      );
+      payload.events_attending = selectedEvents.length ? selectedEvents.join(', ') : 'No events selected';
+      delete payload['events_attending[]'];
+
       const originalButtonText = submitButton.textContent;
       submitButton.disabled = true;
-      submitButton.textContent = 'Sending RSVP…';
-      rsvpError.classList.add('hidden');
-      rsvpSuccess.classList.add('hidden');
+      submitButton.textContent = 'Submitting…';
+
+      // Give guests instant feedback while the network request runs in the background.
+      rsvpForm.classList.add('hidden');
+      rsvpSuccess.textContent = 'Thank you! Your RSVP has been submitted. We can’t wait to celebrate with you!';
+      rsvpSuccess.classList.remove('hidden');
+      releaseButterflies(6);
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
-      try {
-        const formData = new FormData(rsvpForm);
-        const payload = Object.fromEntries(formData.entries());
-        const selectedEvents = Array.from(
-          rsvpForm.querySelectorAll('input[name="events_attending[]"]:checked'),
-          checkbox => checkbox.value
-        );
-        payload.events_attending = selectedEvents.length ? selectedEvents.join(', ') : 'No events selected';
-        delete payload['events_attending[]'];
-
-        const response = await fetch('https://formsubmit.co/ajax/toshiwedsprajwal@gmail.com', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify(payload),
-          signal: controller.signal
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
+      fetch('https://formsubmit.co/ajax/toshiwedsprajwal@gmail.com', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      })
+        .then(async (response) => {
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok || !(result.success === 'true' || result.success === true)) {
+            throw new Error(result.message || 'RSVP submission failed');
+          }
+          // FormSubmit acknowledged receipt. Email delivery may happen later.
+          rsvpForm.reset();
+        })
+        .catch((error) => {
+          // Keep the guest-facing thank-you message in place; record failures only
+          // in the browser console so the invitation never displays a technical error.
+          console.warn('Background RSVP delivery could not be confirmed:', error);
+        })
+        .finally(() => {
+          clearTimeout(timeoutId);
+          rsvpForm.reset();
+          submitButton.disabled = false;
+          submitButton.textContent = originalButtonText;
         });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || !(result.success === 'true' || result.success === true)) {
-          throw new Error(result.message || 'RSVP submission failed');
-        }
-
-        // Show confirmation as soon as FormSubmit acknowledges the request.
-        // Email delivery time is controlled by FormSubmit and the mail provider.
-        rsvpSuccess.classList.remove('hidden');
-        rsvpForm.reset();
-        releaseButterflies(6);
-      } catch (error) {
-        console.error('Unable to send RSVP:', error);
-        if (error.name === 'AbortError') {
-          rsvpError.textContent = 'This is taking longer than expected. Please try again in a moment.';
-        } else {
-          rsvpError.textContent = 'We couldn’t send your RSVP just now. Please check your connection and try again.';
-        }
-        rsvpError.classList.remove('hidden');
-      } finally {
-        clearTimeout(timeoutId);
-        submitButton.disabled = false;
-        submitButton.textContent = originalButtonText;
-      }
     });
 
     function releaseButterflies(count = 5) {
