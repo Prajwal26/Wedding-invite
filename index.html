@@ -231,7 +231,7 @@
   </style>
 </head>
 <body>
-  <audio id="weddingAudio" src="Wedding-audio.mp3" preload="auto" loop></audio>
+  <audio id="weddingAudio" src="Wedding-audio.mp3" preload="auto" autoplay playsinline loop></audio>
 
   <!-- Floating Ambient Petals Canvas -->
   <canvas id="petalsCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-30"></canvas>
@@ -617,14 +617,16 @@
       <h3 class="font-display text-2xl sm:text-3xl text-terracotta-deep text-center mb-5">RSVP</h3>
 
       <form id="rsvpForm" class="space-y-4">
+        <input type="hidden" name="_subject" value="New Wedding RSVP — Toshika & Prajwal" />
+        <input type="hidden" name="_template" value="table" />
         <div>
           <label class="block text-[11px] uppercase tracking-[0.18em] text-[#5A4842] mb-1">Full Name</label>
-          <input type="text" required placeholder="Your Name"
+          <input type="text" name="name" required placeholder="Your Name"
             class="w-full px-4 py-2.5 rounded-xl bg-white border border-gold/40 text-sm focus:outline-none focus:border-terracotta" />
         </div>
         <div>
           <label class="block text-[11px] uppercase tracking-[0.18em] text-[#5A4842] mb-1">Number of Guests</label>
-          <select class="w-full px-4 py-2.5 rounded-xl bg-white border border-gold/40 text-sm focus:outline-none focus:border-terracotta">
+          <select name="guest_count" required class="w-full px-4 py-2.5 rounded-xl bg-white border border-gold/40 text-sm focus:outline-none focus:border-terracotta">
             <option>1 Guest</option>
             <option>2 Guests</option>
             <option>3 Guests</option>
@@ -635,28 +637,28 @@
           <label class="block text-[11px] uppercase tracking-[0.18em] text-[#5A4842] mb-1.5">Events Attending</label>
           <div class="grid grid-cols-2 gap-2 text-xs text-[#4A3B36]">
             <label class="flex items-center gap-2 bg-white px-3 py-2 rounded-lg border border-gold/30 cursor-pointer">
-              <input type="checkbox" checked class="accent-[#8E3B46]" /> Ring Ceremony &amp; Engagement
+              <input type="checkbox" name="events_attending[]" value="Ring Ceremony &amp; Engagement" checked class="accent-[#8E3B46]" /> Ring Ceremony &amp; Engagement
             </label>
             <label class="flex items-center gap-2 bg-white px-3 py-2 rounded-lg border border-gold/30 cursor-pointer">
-              <input type="checkbox" checked class="accent-[#8E3B46]" /> Haldi Hues
+              <input type="checkbox" name="events_attending[]" value="Haldi Hues" checked class="accent-[#8E3B46]" /> Haldi Hues
             </label>
             <label class="flex items-center gap-2 bg-white px-3 py-2 rounded-lg border border-gold/30 cursor-pointer">
-              <input type="checkbox" checked class="accent-[#8E3B46]" /> Glittery Sangeet
+              <input type="checkbox" name="events_attending[]" value="Glittery Sangeet" checked class="accent-[#8E3B46]" /> Glittery Sangeet
             </label>
             <label class="flex items-center gap-2 bg-white px-3 py-2 rounded-lg border border-gold/30 cursor-pointer">
-              <input type="checkbox" checked class="accent-[#8E3B46]" /> Mangalashtak
+              <input type="checkbox" name="events_attending[]" value="Mangalashtak" checked class="accent-[#8E3B46]" /> Mangalashtak
             </label>
             <label class="flex items-center gap-2 bg-white px-3 py-2 rounded-lg border border-gold/30 cursor-pointer">
-              <input type="checkbox" checked class="accent-[#8E3B46]" /> Shubh Lagan
+              <input type="checkbox" name="events_attending[]" value="Shubh Lagan" checked class="accent-[#8E3B46]" /> Shubh Lagan
             </label>
             <label class="flex items-center gap-2 bg-white px-3 py-2 rounded-lg border border-gold/30 cursor-pointer">
-              <input type="checkbox" checked class="accent-[#8E3B46]" /> Reception
+              <input type="checkbox" name="events_attending[]" value="Reception" checked class="accent-[#8E3B46]" /> Reception
             </label>
           </div>
         </div>
         <div>
           <label class="block text-[11px] uppercase tracking-[0.18em] text-[#5A4842] mb-1">Blessings / Message</label>
-          <textarea rows="2" placeholder="Wishing Toshika &amp; Prajwal a lifetime of joy..."
+          <textarea name="message" rows="2" placeholder="Wishing Toshika &amp; Prajwal a lifetime of joy..."
             class="w-full px-4 py-2.5 rounded-xl bg-white border border-gold/40 text-sm focus:outline-none focus:border-terracotta"></textarea>
         </div>
         <button type="submit"
@@ -665,8 +667,11 @@
         </button>
       </form>
 
-      <div id="rsvpSuccess" class="hidden mt-4 p-4 rounded-2xl bg-emeraldDeep text-white text-center text-sm shadow-sm">
+      <div id="rsvpSuccess" role="status" aria-live="polite" class="hidden mt-4 p-4 rounded-2xl bg-emeraldDeep text-white text-center text-sm shadow-sm">
         Thank you! Your RSVP and blessings have been received with love.
+      </div>
+      <div id="rsvpError" role="alert" aria-live="assertive" class="hidden mt-4 p-4 rounded-2xl bg-red-50 text-red-800 text-center text-sm">
+        We couldn't send your RSVP just now. Please check your connection and try again.
       </div>
     </div>
   </div>
@@ -853,10 +858,43 @@
     document.getElementById('closeRsvpBtn').addEventListener('click', closeRsvp);
     rsvpModal.addEventListener('click', (e) => { if (e.target === rsvpModal) closeRsvp(); });
 
-    document.getElementById('rsvpForm').addEventListener('submit', (e) => {
+    const rsvpForm = document.getElementById('rsvpForm');
+    const rsvpSuccess = document.getElementById('rsvpSuccess');
+    const rsvpError = document.getElementById('rsvpError');
+    rsvpForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      document.getElementById('rsvpSuccess').classList.remove('hidden');
-      releaseButterflies(6);
+      const submitButton = rsvpForm.querySelector('button[type="submit"]');
+      const originalButtonText = submitButton.textContent;
+      submitButton.disabled = true;
+      submitButton.textContent = 'Sending RSVP…';
+      rsvpError.classList.add('hidden');
+      rsvpSuccess.classList.add('hidden');
+      try {
+        const formData = new FormData(rsvpForm);
+        const payload = Object.fromEntries(formData.entries());
+        payload.events_attending = rsvpForm.querySelectorAll('input[name="events_attending[]"]:checked').length
+          ? Array.from(rsvpForm.querySelectorAll('input[name="events_attending[]"]:checked'), checkbox => checkbox.value)
+          : 'No events selected';
+        delete payload['events_attending[]'];
+        const response = await fetch('https://formsubmit.co/ajax/toshiwedsprajwal@gmail.com', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (!response.ok || result.success !== 'true' && result.success !== true) {
+          throw new Error(result.message || 'RSVP submission failed');
+        }
+        rsvpSuccess.classList.remove('hidden');
+        rsvpForm.reset();
+        releaseButterflies(6);
+      } catch (error) {
+        console.error('Unable to send RSVP:', error);
+        rsvpError.classList.remove('hidden');
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = originalButtonText;
+      }
     });
 
     function releaseButterflies(count = 5) {
@@ -884,30 +922,51 @@
     const iconOn = document.getElementById('audioIconOn');
     weddingAudio.volume = 0.78;
 
+    function updateAudioControl() {
+      const audible = !weddingAudio.paused && !weddingAudio.muted;
+      iconOff.classList.toggle('hidden', audible);
+      iconOn.classList.toggle('hidden', !audible);
+      const label = weddingAudio.paused ? 'Play wedding music' : (weddingAudio.muted ? 'Unmute wedding music' : 'Mute wedding music');
+      audioToggle.title = label;
+      audioToggle.setAttribute('aria-label', label);
+    }
+
+    async function tryStartWeddingMusic() {
+      if (!weddingAudio.paused) return;
+      try {
+        await weddingAudio.play();
+        updateAudioControl();
+      } catch (error) {
+        // Autoplay with sound is commonly blocked until the visitor interacts.
+        updateAudioControl();
+      }
+    }
+
+    // Attempt playback as soon as the page loads. If blocked, start on the
+    // visitor's first interaction anywhere except the music control itself.
+    tryStartWeddingMusic();
+    document.addEventListener('pointerdown', (event) => {
+      if (!event.target.closest('#audioToggle')) tryStartWeddingMusic();
+    }, { once: true, capture: true });
+    document.addEventListener('keydown', tryStartWeddingMusic, { once: true });
+
     audioToggle.addEventListener('click', async () => {
       if (weddingAudio.paused) {
+        weddingAudio.muted = false;
         try {
           await weddingAudio.play();
-          iconOff.classList.add('hidden');
-          iconOn.classList.remove('hidden');
-          audioToggle.title = 'Pause wedding music';
-          audioToggle.setAttribute('aria-label', 'Pause wedding music');
         } catch (error) {
-          console.warn('Wedding music could not be played. Check that Wedding-audio.mp3 is beside this HTML file.', error);
-          audioToggle.title = 'Music file unavailable — keep Wedding-audio.mp3 beside this page';
+          console.warn('Wedding music could not be played. Keep Wedding-audio.mp3 beside this HTML file.', error);
         }
       } else {
-        weddingAudio.pause();
-        iconOn.classList.add('hidden');
-        iconOff.classList.remove('hidden');
-        audioToggle.title = 'Play wedding music';
-        audioToggle.setAttribute('aria-label', 'Play wedding music');
+        weddingAudio.muted = !weddingAudio.muted;
       }
+      updateAudioControl();
     });
-    weddingAudio.addEventListener('ended', () => {
-      iconOn.classList.add('hidden');
-      iconOff.classList.remove('hidden');
-    });
+    weddingAudio.addEventListener('play', updateAudioControl);
+    weddingAudio.addEventListener('pause', updateAudioControl);
+    weddingAudio.addEventListener('volumechange', updateAudioControl);
+    updateAudioControl();
 
     // ---------------------------------------------------------
     // 7. LOCAL PHOTO UPLOAD PREVIEWS (Moments Together)
